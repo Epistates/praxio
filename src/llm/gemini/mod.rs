@@ -5,9 +5,7 @@ use tokio::process::Command;
 use tokio::time::{timeout, Duration};
 
 use super::provider::{LlmProvider, ProviderAvailability};
-use super::types::{
-    LlmRequest, LlmResponse, LlmResponseMetadata, TokenUsage,
-};
+use super::types::{LlmRequest, LlmResponse, LlmResponseMetadata, TokenUsage};
 use crate::error::LlmError;
 use types::GeminiJsonResponse;
 
@@ -64,21 +62,23 @@ impl GeminiProvider {
 
     /// Parse JSON response from Gemini
     fn parse_json_response(&self, json_str: &str) -> Result<LlmResponse, LlmError> {
-        let gemini_resp: GeminiJsonResponse = serde_json::from_str(json_str).map_err(|e| {
-            LlmError::ParseError {
+        let gemini_resp: GeminiJsonResponse =
+            serde_json::from_str(json_str).map_err(|e| LlmError::ParseError {
                 format: "json".to_string(),
                 source: Box::new(e),
-            }
-        })?;
+            })?;
 
         // Extract the primary model and its stats (should only be one)
         let (model_name, model_stats) =
-            gemini_resp.stats.models.iter().next().ok_or_else(|| {
-                LlmError::ParseError {
+            gemini_resp
+                .stats
+                .models
+                .iter()
+                .next()
+                .ok_or_else(|| LlmError::ParseError {
                     format: "json".to_string(),
                     source: "No model stats found in Gemini response".into(),
-                }
-            })?;
+                })?;
 
         // Calculate total tokens
         let total_tokens = TokenUsage {
@@ -97,7 +97,7 @@ impl GeminiProvider {
             provider: "gemini".to_string(),
             tokens: Some(total_tokens),
             duration_ms: model_stats.api.total_latency_ms,
-            cost_usd: None, // Not provided by Gemini CLI
+            cost_usd: None,        // Not provided by Gemini CLI
             model_breakdown: None, // Gemini uses single model per request
             metadata: LlmResponseMetadata {
                 session_id: gemini_resp.session_id,
@@ -148,9 +148,10 @@ impl LlmProvider for GeminiProvider {
     async fn invoke(&self, request: LlmRequest) -> Result<LlmResponse, LlmError> {
         // Use temp directory from request (managed by server)
         // Each session has its own isolated directory
-        let temp_dir = request.temp_dir.clone().unwrap_or_else(|| {
-            std::env::temp_dir().join("praxio-gemini-default")
-        });
+        let temp_dir = request
+            .temp_dir
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("praxio-gemini-default"));
         std::fs::create_dir_all(&temp_dir).map_err(LlmError::Io)?;
 
         let mut cmd = self.build_command(&request);

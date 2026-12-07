@@ -73,12 +73,11 @@ impl ClaudeProvider {
 
     /// Parse JSON response from Claude
     fn parse_json_response(&self, json_str: &str) -> Result<LlmResponse, LlmError> {
-        let claude_resp: ClaudeJsonResponse = serde_json::from_str(json_str).map_err(|e| {
-            LlmError::ParseError {
+        let claude_resp: ClaudeJsonResponse =
+            serde_json::from_str(json_str).map_err(|e| LlmError::ParseError {
                 format: "json".to_string(),
                 source: Box::new(e),
-            }
-        })?;
+            })?;
 
         // Check if response is an error
         if claude_resp.is_error {
@@ -177,9 +176,10 @@ impl LlmProvider for ClaudeProvider {
     async fn invoke(&self, request: LlmRequest) -> Result<LlmResponse, LlmError> {
         // Use temp directory from request (managed by server)
         // Each session has its own isolated directory
-        let temp_dir = request.temp_dir.clone().unwrap_or_else(|| {
-            std::env::temp_dir().join("praxio-default")
-        });
+        let temp_dir = request
+            .temp_dir
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("praxio-default"));
         std::fs::create_dir_all(&temp_dir).map_err(LlmError::Io)?;
 
         let mut cmd = self.build_command(&request);
@@ -218,18 +218,12 @@ impl LlmProvider for ClaudeProvider {
 
     async fn check_availability(&self) -> ProviderAvailability {
         // Check if CLI exists
-        let cli_check = Command::new("which")
-            .arg("claude")
-            .output()
-            .await;
+        let cli_check = Command::new("which").arg("claude").output().await;
 
         match cli_check {
             Ok(output) if output.status.success() => {
                 // CLI exists, try to get version
-                let version_check = Command::new("claude")
-                    .arg("--version")
-                    .output()
-                    .await;
+                let version_check = Command::new("claude").arg("--version").output().await;
 
                 match version_check {
                     Ok(output) if output.status.success() => ProviderAvailability::Available,
