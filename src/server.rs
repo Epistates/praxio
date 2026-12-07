@@ -1,16 +1,18 @@
-use turbomcp::prelude::*;
-use std::sync::Arc;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tokio::sync::RwLock;
+use turbomcp::prelude::*;
 
-use crate::llm::{ClaudeProvider, GeminiProvider, LlmProvider, LlmRequest, OutputFormat, ProviderAvailability};
+use crate::llm::{
+    ClaudeProvider, GeminiProvider, LlmProvider, LlmRequest, OutputFormat, ProviderAvailability,
+};
 
 #[derive(Clone)]
 pub struct PraxioServer {
     claude: Arc<ClaudeProvider>,
     gemini: Arc<GeminiProvider>,
-    sessions: Arc<RwLock<HashMap<String, PathBuf>>>,  // session_id -> temp_dir
+    sessions: Arc<RwLock<HashMap<String, PathBuf>>>, // session_id -> temp_dir
 }
 
 impl PraxioServer {
@@ -48,7 +50,9 @@ impl PraxioServer {
 #[turbomcp::server(name = "praxio", version = "0.1.0")]
 impl PraxioServer {
     /// Invoke Claude CLI for a task with full control over parameters
-    #[tool(description = "Delegate a task to Claude CLI with session continuity, fallback, and timeout control")]
+    #[tool(
+        description = "Delegate a task to Claude CLI with session continuity, fallback, and timeout control"
+    )]
     async fn invoke_claude(
         &self,
         prompt: String,
@@ -63,9 +67,7 @@ impl PraxioServer {
             // Look up existing session
             let sessions = self.sessions.read().await;
             let dir = sessions.get(sid).cloned().ok_or_else(|| {
-                McpError::from(ServerError::Internal(
-                    format!("Session not found: {}", sid)
-                ))
+                McpError::from(ServerError::Internal(format!("Session not found: {}", sid)))
             })?;
 
             tracing::info!(
@@ -109,7 +111,8 @@ impl PraxioServer {
             if let Some(ref new_sid) = response.metadata.session_id {
                 let mut sessions = self.sessions.write().await;
                 sessions.insert(new_sid.clone(), temp_dir.clone());
-                tracing::info!("Mapped session {} → {:?}",
+                tracing::info!(
+                    "Mapped session {} → {:?}",
                     new_sid.chars().take(8).collect::<String>(),
                     temp_dir
                 );
@@ -129,7 +132,9 @@ impl PraxioServer {
         if let Some(ref tokens) = response.tokens {
             tracing::info!(
                 "Tokens: {} input, {} output, {} total",
-                tokens.input, tokens.output, tokens.total
+                tokens.input,
+                tokens.output,
+                tokens.total
             );
         }
 
@@ -137,7 +142,9 @@ impl PraxioServer {
     }
 
     /// Invoke Gemini CLI for a task with session continuity
-    #[tool(description = "Delegate a task to Gemini CLI with session continuity and timeout control")]
+    #[tool(
+        description = "Delegate a task to Gemini CLI with session continuity and timeout control"
+    )]
     async fn invoke_gemini(
         &self,
         prompt: String,
@@ -151,9 +158,7 @@ impl PraxioServer {
             // Resume: look up existing session
             let sessions = self.sessions.read().await;
             let dir = sessions.get(sid).cloned().ok_or_else(|| {
-                McpError::from(ServerError::Internal(
-                    format!("Session not found: {}", sid)
-                ))
+                McpError::from(ServerError::Internal(format!("Session not found: {}", sid)))
             })?;
 
             tracing::info!(
@@ -197,7 +202,8 @@ impl PraxioServer {
             if let Some(ref new_sid) = response.metadata.session_id {
                 let mut sessions = self.sessions.write().await;
                 sessions.insert(new_sid.clone(), temp_dir.clone());
-                tracing::info!("Mapped Gemini session {} → {:?}",
+                tracing::info!(
+                    "Mapped Gemini session {} → {:?}",
                     new_sid.chars().take(8).collect::<String>(),
                     temp_dir
                 );
